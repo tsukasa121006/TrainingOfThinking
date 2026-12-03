@@ -1,181 +1,49 @@
+// アプリ全体：タブ切り替え・バックアップ・データ保護・起動
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const form = $('entry-form');
-  const fields = {
-    id: $('entry-id'), date: $('date'), theme: $('theme'),
-    from: $('from'), to: $('to'), thoughts: $('thoughts'), insight: $('insight'),
+  const { $, toast } = Util;
+
+  // ---------- タブ切り替え ----------
+  const PAGES = {
+    train: { el: $('page-train'), sub: 'THINK ON THE MOVE // COMMUTE.LOG' },
+    reflection: { el: $('page-reflection'), sub: 'LOOK BACK, LEVEL UP // REFLECTION.LOG' },
   };
-  let entries = [];
+  const TAB_KEY = 'ttt.tab';
 
-  // ---------- 駅の入力（テキスト＋ドロップリスト） ----------
-  function setupStationCombo(input, select) {
-    select.add(new Option('駅を選択', ''));
-    STATIONS.forEach((name) => select.add(new Option(name, name)));
-    select.addEventListener('change', () => {
-      if (select.value) input.value = select.value;
-      select.value = '';
-      updateStationCount();
+  function showPage(name, { scroll = true } = {}) {
+    if (!PAGES[name]) name = 'train';
+    Object.entries(PAGES).forEach(([key, page]) => { page.el.hidden = key !== name; });
+    document.querySelectorAll('.tab').forEach((t) => {
+      const on = t.dataset.page === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on);
     });
-    input.addEventListener('input', updateStationCount);
+    $('header-sub').textContent = PAGES[name].sub;
+    try { localStorage.setItem(TAB_KEY, name); } catch { /* 保存できなくても動作に影響なし */ }
+    if (scroll) window.scrollTo({ top: 0 });
   }
 
-  // 両方が駅リストにある場合だけ駅数を返す（それ以外は null）
-  function stationCount(from, to) {
-    const a = STATIONS.indexOf((from || '').trim());
-    const b = STATIONS.indexOf((to || '').trim());
-    return a >= 0 && b >= 0 && a !== b ? Math.abs(a - b) : null;
-  }
+  document.querySelectorAll('.tab').forEach((t) =>
+    t.addEventListener('click', () => showPage(t.dataset.page)));
 
-  function updateStationCount() {
-    const n = stationCount(fields.from.value, fields.to.value);
-    $('station-count').textContent = n ? `（${n}駅分）` : '';
-  }
+  let lastTab = 'train';
+  try { lastTab = localStorage.getItem(TAB_KEY) || 'train'; } catch { /* 無視 */ }
+  showPage(lastTab, { scroll: false });
 
-  setupStationCombo(fields.from, $('from-select'));
-  setupStationCombo(fields.to, $('to-select'));
-
-  // ---------- 日時 ----------
-  // 日付は "YYYY-MM-DD" で保存（以前の "YYYY-MM-DDTHH:MM" 形式も先頭10文字で扱える）
-  function todayValue() {
-    const d = new Date();
-    const p = (n) => String(n).padStart(2, '0');
-    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-  }
-  function formatDate(value) {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
-    if (!m) return value || '';
-    const w = '日月火水木金土'[new Date(+m[1], m[2] - 1, +m[3]).getDay()];
-    return `${m[1]}/${m[2]}/${m[3]}(${w})`;
-  }
-
-  // カードの色：作成順に6色を順番に割り当てる（新しく追加しても既存の色は変わらない）
-  const NOTE_COLORS = ['blue', 'pink', 'yellow', 'green', 'purple', 'orange'];
-  let colorMap = new Map();
-  function buildColorMap() {
-    const byCreated = [...entries].sort((a, b) =>
-      (a.createdAt || '').localeCompare(b.createdAt || '') || String(a.id).localeCompare(String(b.id)));
-    colorMap = new Map(byCreated.map((e, i) => [e.id, NOTE_COLORS[i % NOTE_COLORS.length]]));
-  }
-  const noteColor = (id) => colorMap.get(id) || NOTE_COLORS[0];
-
-  // ---------- フォーム ----------
-  function resetForm() {
-    form.reset();
-    fields.id.value = '';
-    fields.date.value = todayValue();
-    $('form-title').textContent = '新しい記録';
-    $('save-btn').textContent = '保存';
-    $('cancel-btn').hidden = true;
-    updateStationCount();
-  }
-
-  function loadIntoForm(entry) {
-    fields.id.value = entry.id;
-    fields.date.value = (entry.date || '').slice(0, 10);
-    fields.theme.value = entry.theme;
-    fields.from.value = entry.from || '';
-    fields.to.value = entry.to || '';
-    fields.thoughts.value = entry.thoughts || '';
-    fields.insight.value = entry.insight || '';
-    $('form-title').textContent = '記録を編集';
-    $('save-btn').textContent = '更新';
-    $('cancel-btn').hidden = false;
-    updateStationCount();
-    form.scrollIntoView({ behavior: 'smooth' });
-  }
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const now = new Date().toISOString();
-    const existing = entries.find((x) => x.id === fields.id.value);
-    const entry = {
-      id: fields.id.value || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()),
-      date: fields.date.value,
-      theme: fields.theme.value.trim(),
-      from: fields.from.value.trim(),
-      to: fields.to.value.trim(),
-      thoughts: fields.thoughts.value,
-      insight: fields.insight.value.trim(),
-      createdAt: existing ? existing.createdAt : now,
-      updatedAt: now,
-    };
-    await DB.put(entry);
-    toast(existing ? '更新しました' : '保存しました');
-    resetForm();
-    await refresh();
-  });
-
-  $('cancel-btn').addEventListener('click', resetForm);
-
-  // ---------- 一覧 ----------
-  function escapeHtml(s) {
-    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  }
-
-  function render() {
-    const q = $('search').value.trim().toLowerCase();
-    const filtered = entries.filter((e) => !q ||
-      [e.theme, e.thoughts, e.insight, e.from, e.to].some((v) => (v || '').toLowerCase().includes(q)));
-
-    $('count').textContent = `（${entries.length}件）`;
-    $('empty').hidden = filtered.length > 0;
-    $('empty').textContent = entries.length ? '該当する記録がありません。' : 'まだ記録がありません。';
-
-    $('list').innerHTML = filtered.map((e) => {
-      const route = e.from || e.to ? `${escapeHtml(e.from)} ～ ${escapeHtml(e.to)}` : '';
-      const count = stationCount(e.from, e.to);
-      return `
-        <li class="entry note-${noteColor(e.id)}" data-id="${escapeHtml(e.id)}">
-          <div class="entry-meta">
-            <span class="entry-date">${escapeHtml(formatDate(e.date))}</span>
-            ${route ? `<span class="route">${route}</span>` : ''}
-            ${count ? `<span class="route-count">${count}駅分</span>` : ''}
-          </div>
-          <h3 class="entry-theme">${escapeHtml(e.theme)}</h3>
-          ${e.thoughts ? `<p class="entry-body">${escapeHtml(e.thoughts)}</p>` : ''}
-          ${e.insight ? `<p class="entry-insight">${escapeHtml(e.insight)}</p>` : ''}
-          <div class="entry-actions">
-            <button type="button" class="btn small" data-action="edit">編集</button>
-            <button type="button" class="btn small danger" data-action="delete">削除</button>
-          </div>
-        </li>`;
-    }).join('');
-  }
-
-  $('list').addEventListener('click', async (ev) => {
-    const btn = ev.target.closest('button[data-action]');
-    if (!btn) return;
-    const id = btn.closest('.entry').dataset.id;
-    const entry = entries.find((x) => x.id === id);
-    if (!entry) return;
-    if (btn.dataset.action === 'edit') {
-      loadIntoForm(entry);
-    } else if (confirm(`「${entry.theme}」を削除しますか？`)) {
-      await DB.remove(id);
-      if (fields.id.value === id) resetForm();
-      toast('削除しました');
-      await refresh();
-    }
-  });
-
-  $('search').addEventListener('input', render);
-
-  async function refresh() {
-    entries = (await DB.getAll()).sort((a, b) =>
-      (b.date || '').localeCompare(a.date || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
-    buildColorMap();
-    render();
-  }
-
-  // ---------- バックアップ ----------
-  $('export-btn').addEventListener('click', () => {
-    const data = JSON.stringify({ app: 'thinking-training', version: 1, exportedAt: new Date().toISOString(), entries }, null, 2);
+  // ---------- バックアップ（両ページの記録をまとめて） ----------
+  $('export-btn').addEventListener('click', async () => {
+    const data = JSON.stringify({
+      app: 'thinking-training',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      entries: await DB.getAll('entries'),
+      reflections: await DB.getAll('reflections'),
+    }, null, 2);
     const blob = new Blob([data], { type: 'application/json' });
     const a = document.createElement('a');
     const d = new Date();
     const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
     a.href = URL.createObjectURL(blob);
-    a.download = `thinking-training-${stamp}.json`;
+    a.download = `to-think-training-${stamp}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
@@ -187,13 +55,15 @@
     if (!file) return;
     try {
       const json = JSON.parse(await file.text());
-      const list = Array.isArray(json) ? json : json.entries;
-      if (!Array.isArray(list)) throw new Error('形式が正しくありません');
-      const valid = list.filter((e) => e && e.id && e.theme);
-      if (!confirm(`${valid.length}件の記録を読み込みます。同じ記録は上書きされます。よろしいですか？`)) return;
-      await DB.putMany(valid);
-      await refresh();
-      toast(`${valid.length}件読み込みました`);
+      // 以前の形式（配列だけ／entries だけ）にも対応
+      const entries = (Array.isArray(json) ? json : json.entries || []).filter((e) => e && e.id && e.theme);
+      const reflections = (Array.isArray(json) ? [] : json.reflections || []).filter((r) => r && r.id && r.date);
+      if (!entries.length && !reflections.length) throw new Error('記録が見つかりません');
+      if (!confirm(`Train Thinking ${entries.length}件、Daily Reflection ${reflections.length}件を読み込みます。\n同じ記録は上書きされます。よろしいですか？`)) return;
+      if (entries.length) await DB.putMany('entries', entries);
+      if (reflections.length) await DB.putMany('reflections', reflections);
+      await Promise.all([TrainPage.refresh(), ReflectionPage.refresh()]);
+      toast(`${entries.length + reflections.length}件読み込みました`);
     } catch (err) {
       alert('読み込みに失敗しました：' + err.message);
     }
@@ -202,10 +72,7 @@
   // ---------- データ保護（永続化の依頼） ----------
   async function requestPersist() {
     const el = $('persist-status');
-    if (!navigator.storage || !navigator.storage.persist) {
-      el.textContent = '';
-      return;
-    }
+    if (!navigator.storage || !navigator.storage.persist) return;
     let persisted = await navigator.storage.persisted();
     if (!persisted) persisted = await navigator.storage.persist();
     el.textContent = persisted
@@ -213,21 +80,9 @@
       : '⚠️ データ保護：未許可（ホーム画面に追加すると許可されやすくなります）';
   }
 
-  // ---------- トースト ----------
-  let toastTimer;
-  function toast(msg) {
-    const el = $('toast');
-    el.textContent = msg;
-    el.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 2000);
-  }
-
   // ---------- 起動 ----------
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
-  resetForm();
-  refresh();
   requestPersist();
 })();

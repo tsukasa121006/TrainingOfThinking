@@ -1,7 +1,7 @@
 {
-  "name": "考える通勤",
-  "short_name": "考える通勤",
-  "description": "通勤中に考えたことを記録するメモ帳",
+  "name": "To Think Training",
+  "short_name": "To Think",
+  "description": "通勤中の思考と1日の振り返りを記録するトレーニングアプリ",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

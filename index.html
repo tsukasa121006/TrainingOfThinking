@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#06080f">
-  <title>考える通勤</title>
+  <title>To Think Training</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -13,74 +13,145 @@
 <body>
   <header class="app-header">
     <h1>To Think Training</h1>
-    <span class="sub">考える通勤 // COMMUTE.LOG</span>
+    <span class="sub" id="header-sub">THINK ON THE MOVE // COMMUTE.LOG</span>
+    <nav class="tabs" role="tablist">
+      <button type="button" class="tab active" role="tab" data-page="train" aria-selected="true">Train Thinking</button>
+      <button type="button" class="tab" role="tab" data-page="reflection" aria-selected="false">Daily Reflection</button>
+    </nav>
   </header>
 
   <main>
-    <!-- 入力フォーム -->
-    <section class="card">
-      <h2 id="form-title">新しい記録</h2>
-      <form id="entry-form" autocomplete="off">
-        <input type="hidden" id="entry-id">
+    <!-- ==================== Train Thinking ==================== -->
+    <div id="page-train" class="page">
+      <section class="card">
+        <h2 id="form-title">新しい記録</h2>
+        <form id="entry-form" autocomplete="off">
+          <input type="hidden" id="entry-id">
 
-        <label class="field">
-          <span class="label">日付</span>
-          <input type="date" id="date" required>
-        </label>
+          <label class="field">
+            <span class="label">日付</span>
+            <input type="date" id="date" required>
+          </label>
 
-        <label class="field">
-          <span class="label">テーマ</span>
-          <input type="text" id="theme" placeholder="例：隣の人の傘" required>
-        </label>
+          <label class="field">
+            <span class="label">テーマ</span>
+            <input type="text" id="theme" placeholder="例：隣の人の傘" required>
+          </label>
 
-        <div class="field">
-          <span class="label">区間 <span id="station-count" class="hint"></span></span>
-          <div class="station-row">
-            <div class="combo">
-              <input type="text" id="from" placeholder="始点駅" aria-label="始点駅">
-              <select id="from-select" class="combo-select" aria-label="始点駅を選択"></select>
-              <span class="combo-arrow" aria-hidden="true">▼</span>
-            </div>
-            <span class="tilde">～</span>
-            <div class="combo">
-              <input type="text" id="to" placeholder="終点駅" aria-label="終点駅">
-              <select id="to-select" class="combo-select" aria-label="終点駅を選択"></select>
-              <span class="combo-arrow" aria-hidden="true">▼</span>
+          <div class="field">
+            <span class="label">区間 <span id="station-count" class="hint"></span></span>
+            <div class="station-row">
+              <div class="combo">
+                <input type="text" id="from" placeholder="始点駅" aria-label="始点駅">
+                <select id="from-select" class="combo-select" aria-label="始点駅を選択"></select>
+                <span class="combo-arrow" aria-hidden="true">▼</span>
+              </div>
+              <span class="tilde">～</span>
+              <div class="combo">
+                <input type="text" id="to" placeholder="終点駅" aria-label="終点駅">
+                <select id="to-select" class="combo-select" aria-label="終点駅を選択"></select>
+                <span class="combo-arrow" aria-hidden="true">▼</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <label class="field">
-          <span class="label">考えたこと</span>
-          <textarea id="thoughts" rows="7" placeholder="思いついたことを自由に"></textarea>
-        </label>
+          <label class="field">
+            <span class="label">考えたこと</span>
+            <textarea id="thoughts" rows="7" placeholder="思いついたことを自由に"></textarea>
+          </label>
 
-        <label class="field">
-          <span class="label">気づき・結論（一言）</span>
-          <input type="text" id="insight" placeholder="任意">
-        </label>
+          <label class="field">
+            <span class="label">気づき・結論（一言）</span>
+            <input type="text" id="insight" placeholder="任意">
+          </label>
 
-        <div class="actions">
-          <button type="submit" class="btn primary" id="save-btn">保存</button>
-          <button type="button" class="btn" id="cancel-btn" hidden>キャンセル</button>
-        </div>
-      </form>
-    </section>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="save-btn">保存</button>
+            <button type="button" class="btn" id="cancel-btn" hidden>キャンセル</button>
+          </div>
+        </form>
+      </section>
 
-    <!-- 一覧 -->
-    <section class="card">
-      <div class="list-head">
+      <section class="card">
         <h2>記録一覧 <span id="count" class="hint"></span></h2>
-      </div>
-      <input type="search" id="search" class="search" placeholder="検索（テーマ・内容・駅名）">
-      <ul id="list" class="entry-list"></ul>
-      <p id="empty" class="empty" hidden>まだ記録がありません。</p>
-    </section>
+        <input type="search" id="search" class="search" placeholder="検索（テーマ・内容・駅名）">
+        <ul id="list" class="entry-list"></ul>
+        <p id="empty" class="empty" hidden>まだ記録がありません。</p>
+      </section>
+    </div>
 
-    <!-- バックアップ -->
+    <!-- ==================== Daily Reflection ==================== -->
+    <div id="page-reflection" class="page" hidden>
+      <section class="card" id="timer-card">
+        <h2>タイマー</h2>
+        <div class="timer">
+          <div id="timer-display" class="timer-display" role="timer" aria-live="polite">01:00</div>
+          <div class="timer-set">
+            <button type="button" class="btn icon" id="timer-minus" aria-label="1分減らす">−</button>
+            <span class="timer-minutes"><span id="timer-minutes">1</span> 分</span>
+            <button type="button" class="btn icon" id="timer-plus" aria-label="1分増やす">＋</button>
+          </div>
+          <div class="actions timer-actions">
+            <button type="button" class="btn primary" id="timer-start">開始</button>
+            <button type="button" class="btn" id="timer-reset">リセット</button>
+          </div>
+          <p class="hint timer-note">設定時間は振り返りと一緒に保存されます。動作中は画面を点けたままにしてください。</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 id="r-form-title">今日の振り返り</h2>
+        <form id="r-form" autocomplete="off">
+          <input type="hidden" id="r-id">
+
+          <label class="field">
+            <span class="label">日付</span>
+            <input type="date" id="r-date" required>
+          </label>
+
+          <fieldset class="ref-group ref-good">
+            <legend>GOOD</legend>
+            <label class="field">
+              <span class="label">良かった点</span>
+              <input type="text" id="r-good" placeholder="例：朝の思考トレーニングが2駅続いた">
+            </label>
+            <label class="field">
+              <span class="label">メモ</span>
+              <textarea id="r-good-memo" rows="4" placeholder="なぜ良かったか、次も続けるには"></textarea>
+            </label>
+          </fieldset>
+
+          <fieldset class="ref-group ref-bad">
+            <legend>REFLECT</legend>
+            <label class="field">
+              <span class="label">反省点</span>
+              <input type="text" id="r-bad" placeholder="例：夜にスマホを見すぎた">
+            </label>
+            <label class="field">
+              <span class="label">メモ</span>
+              <textarea id="r-bad-memo" rows="4" placeholder="原因と、明日どうするか"></textarea>
+            </label>
+          </fieldset>
+
+          <div class="actions">
+            <button type="submit" class="btn primary" id="r-save">保存</button>
+            <button type="button" class="btn" id="r-cancel" hidden>キャンセル</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>振り返り一覧 <span id="r-count" class="hint"></span></h2>
+        <input type="search" id="r-search" class="search" placeholder="検索（良かった点・反省点・メモ）">
+        <ul id="r-list" class="entry-list"></ul>
+        <p id="r-empty" class="empty" hidden>まだ記録がありません。</p>
+      </section>
+    </div>
+
+    <!-- ==================== 共通：バックアップ ==================== -->
     <section class="card">
       <h2>バックアップ</h2>
-      <p class="hint">機種変更などに備えて、月に1回くらいファイルに書き出して保管してください。</p>
+      <p class="hint">両方のページの記録をまとめて書き出します。機種変更などに備えて、月に1回くらい保管してください。</p>
       <div class="actions">
         <button type="button" class="btn" id="export-btn">書き出し</button>
         <button type="button" class="btn" id="import-btn">読み込み</button>
@@ -94,6 +165,9 @@
 
   <script src="stations.js"></script>
   <script src="db.js"></script>
+  <script src="common.js"></script>
+  <script src="train.js"></script>
+  <script src="reflection.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
